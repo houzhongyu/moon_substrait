@@ -419,15 +419,14 @@ fn apply_emit_rows(
 }
 
 ///|
-fn compare_sort_rows(
-  ctx : EvalCtx,
+fn compare_sort_keys(
   sorts : Array[SortField],
   a : Array[Value],
   b : Array[Value],
-) -> Int32 raise EvalError {
-  for sf in sorts {
-    let va = ctx.eval_expr(sf.expr, a)
-    let vb = ctx.eval_expr(sf.expr, b)
+) -> Int32 {
+  for i, sf in sorts {
+    let va = a[i]
+    let vb = b[i]
     if va == VNull && vb == VNull {
       continue
     }
@@ -486,24 +485,31 @@ fn compare_sort_rows(
 }
 
 ///|
+priv struct KeyedRow {
+  keys : Array[Value]
+  row : Array[Value]
+}
+
+///|
+/// Evaluate fallible expressions once per row before the stable sort.
+/// Keep the materialized keys for TopN WITH TIES as well.
 fn sort_rows(
   ctx : EvalCtx,
   sorts : Array[SortField],
   rows : Array[Array[Value]],
-) -> Array[Array[Value]] raise EvalError {
-  // Stable insertion/merge sort so errors can propagate cleanly
-  let arr = rows.copy()
-  let n = arr.length()
-  for i = 1; i < n; i = i + 1 {
-    let key = arr[i]
-    let mut j = i - 1
-    while j >= 0 && compare_sort_rows(ctx, sorts, arr[j], key) > 0 {
-      arr[j + 1] = arr[j]
-      j -= 1
+) -> Array[KeyedRow] raise EvalError {
+  let keyed : Array[KeyedRow] = []
+  for row in rows {
+    let keys : Array[Value] = []
+    for field in sorts {
+      keys.push(ctx.eval_expr(field.expr, row))
     }
-    arr[j + 1] = key
+    keyed.push({ keys, row, })
   }
-  arr
+  keyed
+  .mut_view()
+  .stable_sort_by(fn(a, b) { compare_sort_keys(sorts, a.keys, b.keys) })
+  keyed
 }
 
 ///|
@@ -989,7 +995,7 @@ fn EvalCtx::eval_rel(
         Direct => arity
         Emit(m) => m.length()
       }
-      (apply_emit_rows(sorted, so.common), out_arity)
+      (apply_emit_rows(sorted.map(fn(r) { r.row }), so.common), out_arity)
     }
     Fetch(fe) => {
       let (rows, arity) = self.eval_rel(fe.input)
@@ -1021,12 +1027,12 @@ fn EvalCtx::eval_rel(
       if tn.mode == WithTies && stop > start && stop < sorted.length() {
         let last_row = sorted[stop - 1]
         while stop < sorted.length() &&
-              compare_sort_rows(self, tn.sorts, last_row, sorted[stop]) == 0 {
+              compare_sort_keys(tn.sorts, last_row.keys, sorted[stop].keys) == 0 {
           stop += 1
         }
       }
       for i = start; i < stop; i = i + 1 {
-        sliced.push(sorted[i])
+        sliced.push(sorted[i].row)
       }
       let out_arity = match tn.common.emit_kind {
         Direct => arity
