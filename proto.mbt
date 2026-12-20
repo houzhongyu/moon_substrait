@@ -22,7 +22,7 @@ priv struct ProtoWriter {
 
 ///|
 fn ProtoWriter::new() -> ProtoWriter {
-  { buf: Buffer(size_hint=64), }
+  { buf: Buffer(capacity=64), }
 }
 
 ///|
@@ -290,7 +290,7 @@ fn ProtoReader::read_bytes(self : ProtoReader) -> Bytes raise ProtoError {
   if len < 0 || self.pos + len > self.end {
     raise UnexpectedEof(self.pos)
   }
-  let buf = Buffer(size_hint=len)
+  let buf = Buffer(capacity=len)
   for i = 0; i < len; i = i + 1 {
     buf.write_byte(self.data[self.pos + i])
   }
@@ -2115,7 +2115,7 @@ pub fn hex_to_bytes(hex : String) -> Bytes raise ProtoError {
   if hex.length() % 2 != 0 {
     raise InvalidHex("odd hex string length")
   }
-  let buf = Buffer(size_hint=hex.length() / 2)
+  let buf = Buffer(capacity=hex.length() / 2)
   let mut i = 0
   while i < hex.length() {
     let hi = match hex_nibble(hex[i].to_int()) {
