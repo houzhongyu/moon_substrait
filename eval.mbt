@@ -621,6 +621,43 @@ fn eval_measure(
 }
 
 ///|
+/// Evaluate the window once, without a row. Clamp each bound while it
+/// is still Int64 so neither narrowing nor start + count can overflow.
+fn EvalCtx::window_bounds(
+  self : EvalCtx,
+  offset : Expression?,
+  count : Expression?,
+  size : Int32,
+) -> (Int32, Int32) raise EvalError {
+  fn bound(
+    e : Expression?,
+    default_value : Int32,
+    cap : Int32,
+  ) -> Int32 raise EvalError {
+    match e {
+      None => default_value
+      Some(expr) =>
+        match self.eval_expr(expr, []) {
+          VNull => default_value
+          VInt(n) if n >= 0L =>
+            if n >= cap.to_int64() {
+              cap
+            } else {
+              n.to_int()
+            }
+          _ =>
+            raise TypeError(
+              "offset and count must be non-negative integers or null",
+            )
+        }
+    }
+  }
+  let start = bound(offset, 0, size)
+  let remaining = size - start
+  (start, start + bound(count, remaining, remaining))
+}
+
+///|
 fn EvalCtx::eval_rel(
   self : EvalCtx,
   rel : Rel,
@@ -881,33 +918,12 @@ fn EvalCtx::eval_rel(
     }
     Fetch(fe) => {
       let (rows, arity) = self.eval_rel(fe.input)
-      let off = match fe.offset_expr {
-        Some(e) =>
-          match self.eval_expr(e, []) {
-            VInt(v) => v.to_int()
-            _ => 0
-          }
-        None => 0
-      }
-      let cnt = match fe.count_expr {
-        Some(e) =>
-          match self.eval_expr(e, []) {
-            VInt(v) => Some(v.to_int())
-            _ => None
-          }
-        None => None
-      }
+      let (start, stop) = self.window_bounds(
+        fe.offset_expr,
+        fe.count_expr,
+        rows.length(),
+      )
       let sliced : Array[Array[Value]] = []
-      let start = if off < 0 { 0 } else { off }
-      let stop = match cnt {
-        Some(c) =>
-          if start + c < rows.length() {
-            start + c
-          } else {
-            rows.length()
-          }
-        None => rows.length()
-      }
       for i = start; i < stop; i = i + 1 {
         sliced.push(rows[i])
       }
@@ -920,33 +936,13 @@ fn EvalCtx::eval_rel(
     TopN(tn) => {
       let (rows, arity) = self.eval_rel(tn.input)
       let sorted = sort_rows(self, tn.sorts, rows)
-      let off = match tn.offset {
-        Some(e) =>
-          match self.eval_expr(e, []) {
-            VInt(v) => v.to_int()
-            _ => 0
-          }
-        None => 0
-      }
-      let cnt = match tn.count {
-        Some(e) =>
-          match self.eval_expr(e, []) {
-            VInt(v) => Some(v.to_int())
-            _ => None
-          }
-        None => None
-      }
+      let (start, end_row) = self.window_bounds(
+        tn.offset,
+        tn.count,
+        sorted.length(),
+      )
+      let mut stop = end_row
       let sliced : Array[Array[Value]] = []
-      let start = if off < 0 { 0 } else { off }
-      let mut stop = match cnt {
-        Some(c) =>
-          if start + c < sorted.length() {
-            start + c
-          } else {
-            sorted.length()
-          }
-        None => sorted.length()
-      }
       if tn.mode == WithTies && stop > start && stop < sorted.length() {
         let last_row = sorted[stop - 1]
         while stop < sorted.length() &&
