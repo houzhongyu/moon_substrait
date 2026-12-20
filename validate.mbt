@@ -288,6 +288,33 @@ fn make_all_nullable(cols : Array[Type]) -> Array[Type] {
 }
 
 ///|
+/// These expressions are evaluated once for the relation, outside the
+/// input row scope. Non-literal values still need a runtime sign check.
+fn validate_window_bound(
+  ctx : ValidateCtx,
+  bound : Expression?,
+  path : String,
+) -> Unit {
+  guard bound is Some(expr) else { return }
+  match validate_expr(ctx, expr, [], path) {
+    Some(I8(_) | I16(_) | I32(_) | I64(_)) => ()
+    Some(_) =>
+      ctx.err(path, "E_WINDOW_TYPE", "expected an integer offset or count")
+    None => ()
+  }
+  if expr is Literal(lit) {
+    let negative = match lit.value {
+      I8(n) | I16(n) | I32(n) => n < 0
+      I64(n) => n < 0L
+      _ => false
+    }
+    if negative {
+      ctx.err(path, "E_WINDOW_NEGATIVE", "offset and count cannot be negative")
+    }
+  }
+}
+
+///|
 fn validate_rel(ctx : ValidateCtx, rel : Rel, path : String) -> Array[Type] {
   match rel {
     Read(rd) => {
@@ -564,18 +591,8 @@ fn validate_rel(ctx : ValidateCtx, rel : Rel, path : String) -> Array[Type] {
     }
     Fetch(fe) => {
       let inp_cols = validate_rel(ctx, fe.input, "\{path}.input")
-      match fe.offset_expr {
-        Some(e) => {
-          let _ = validate_expr(ctx, e, inp_cols, "\{path}.offset")
-        }
-        None => ()
-      }
-      match fe.count_expr {
-        Some(e) => {
-          let _ = validate_expr(ctx, e, inp_cols, "\{path}.count")
-        }
-        None => ()
-      }
+      validate_window_bound(ctx, fe.offset_expr, "\{path}.offset")
+      validate_window_bound(ctx, fe.count_expr, "\{path}.count")
       apply_emit(ctx, inp_cols, fe.common, path)
     }
     TopN(tn) => {
@@ -591,6 +608,8 @@ fn validate_rel(ctx : ValidateCtx, rel : Rel, path : String) -> Array[Type] {
           "\{path}.sorts[\{i}]",
         )
       }
+      validate_window_bound(ctx, tn.offset, "\{path}.offset")
+      validate_window_bound(ctx, tn.count, "\{path}.count")
       apply_emit(ctx, inp_cols, tn.common, path)
     }
     Set(st) => {
