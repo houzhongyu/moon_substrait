@@ -1,0 +1,707 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "houzhongyu/substrait"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const LIBRARY_VERSION : String = "0.1.0"
+
+pub const SUBSTRAIT_SPEC_VERSION : String = "0.65.0"
+
+pub const URN_AGGREGATE : String = "extension:io.substrait:functions_aggregate_generic"
+
+pub const URN_ARITHMETIC : String = "extension:io.substrait:functions_arithmetic"
+
+pub const URN_BOOLEAN : String = "extension:io.substrait:functions_boolean"
+
+pub const URN_COMPARISON : String = "extension:io.substrait:functions_comparison"
+
+pub const URN_STRING : String = "extension:io.substrait:functions_string"
+
+pub fn base_function_name(String) -> String
+
+pub fn bytes_to_hex(Bytes) -> String
+
+pub fn col(Int32) -> Expression
+
+pub fn decode_expr(Bytes) -> Expression raise ProtoError
+
+pub fn decode_plan(Bytes) -> Plan raise ProtoError
+
+pub fn decode_rel(Bytes) -> Rel raise ProtoError
+
+pub fn decode_type(Bytes) -> Type raise ProtoError
+
+pub fn encode_expr(Expression) -> Bytes
+
+pub fn encode_plan(Plan) -> Bytes
+
+pub fn encode_rel(Rel) -> Bytes
+
+pub fn encode_type(Type) -> Bytes
+
+pub fn eval_plan(Plan, Database) -> Table raise EvalError
+
+pub fn explain_expr(Expression, Map[UInt32, String]) -> String
+
+pub fn explain_plan(Plan) -> String
+
+pub fn hex_to_bytes(String) -> Bytes raise ProtoError
+
+pub fn lit_bool(Bool) -> Expression
+
+pub fn lit_fp64(Double) -> Expression
+
+pub fn lit_i32(Int32) -> Expression
+
+pub fn lit_i64(Int64) -> Expression
+
+pub fn lit_null(Type) -> Expression
+
+pub fn lit_str(String) -> Expression
+
+pub fn optimize_plan(Plan, config? : OptimizeConfig) -> OptimizeResult
+
+pub fn plan_from_json(@json.Json) -> Plan raise JsonCodecError
+
+pub fn plan_from_json_string(String) -> Plan raise JsonCodecError
+
+pub fn plan_func_map(Plan) -> Map[UInt32, String]
+
+pub fn plan_to_json(Plan) -> @json.Json
+
+pub fn plan_to_json_string(Plan, indent? : Int32) -> String
+
+pub fn rel_aggregate(Rel, Array[Expression], Array[Measure], common? : RelCommon) -> Rel
+
+pub fn rel_cross(Rel, Rel, common? : RelCommon) -> Rel
+
+pub fn rel_fetch(Rel, offset? : Int64?, count? : Int64?, common? : RelCommon) -> Rel
+
+pub fn rel_filter(Rel, Expression, common? : RelCommon) -> Rel
+
+pub fn rel_join(Rel, Rel, JoinType, condition? : Expression?, post_join_filter? : Expression?, common? : RelCommon) -> Rel
+
+pub fn rel_project(Rel, Array[Expression], common? : RelCommon) -> Rel
+
+pub fn rel_scan(Array[String], NamedStruct, filter? : Expression?, common? : RelCommon) -> Rel
+
+pub fn rel_set(SetOp, Array[Rel], common? : RelCommon) -> Rel
+
+pub fn rel_sort(Rel, Array[SortField], common? : RelCommon) -> Rel
+
+pub fn rel_top_n(Rel, Array[SortField], offset? : Int64?, count? : Int64?, mode? : FetchMode, common? : RelCommon) -> Rel
+
+pub fn rel_virtual(NamedStruct, Array[Array[Expression]], common? : RelCommon) -> Rel
+
+pub fn t_binary(nullability? : Nullability) -> Type
+
+pub fn t_bool(nullability? : Nullability) -> Type
+
+pub fn t_date(nullability? : Nullability) -> Type
+
+pub fn t_fp32(nullability? : Nullability) -> Type
+
+pub fn t_fp64(nullability? : Nullability) -> Type
+
+pub fn t_i32(nullability? : Nullability) -> Type
+
+pub fn t_i64(nullability? : Nullability) -> Type
+
+pub fn t_string(nullability? : Nullability) -> Type
+
+pub fn validate_plan(Plan) -> ValidationResult
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror EvalError {
+  TableNotFound(String)
+  FieldOutOfRange(Int32, Int32)
+  UnsupportedOperator(String)
+  UnsupportedFunction(String)
+  TypeError(String)
+  DivisionByZero
+  EmptyPlan
+}
+
+#derive(Eq, @debug.Debug)
+pub suberror JsonCodecError {
+  InvalidJson(String)
+  ExpectedObject(String)
+  ExpectedArray(String)
+  ExpectedString(String)
+  ExpectedNumber(String)
+  ExpectedBool(String)
+  MissingKey(String)
+  InvalidValue(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub suberror ProtoError {
+  UnexpectedEof(Int32)
+  InvalidVarint(Int32)
+  InvalidWireType(Int32, Int32)
+  MissingField(String)
+  InvalidHex(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AggregateFunction {
+  function_reference : UInt32
+  arguments : Array[FunctionArgument]
+  options : Array[FunctionOption]
+  sorts : Array[SortField]
+  phase : AggregationPhase
+  invocation : AggregationInvocation
+  output_type : Type
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AggregateRel {
+  common : RelCommon
+  input : Rel
+  groupings : Array[Grouping]
+  measures : Array[Measure]
+  grouping_expressions : Array[Expression]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AggregationInvocation {
+  Unspecified
+  All
+  Distinct
+}
+pub fn AggregationInvocation::from_proto_int(Int32) -> Self
+pub fn AggregationInvocation::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AggregationPhase {
+  Unspecified
+  InitialToIntermediate
+  IntermediateToIntermediate
+  InitialToResult
+  IntermediateToResult
+}
+pub fn AggregationPhase::from_proto_int(Int32) -> Self
+pub fn AggregationPhase::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Cast {
+  target_type : Type
+  input : Expression
+  failure_behavior : FailureBehavior
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CrossRel {
+  common : RelCommon
+  left : Rel
+  right : Rel
+}
+
+pub struct Database {
+  tables : Map[String, Table]
+}
+pub fn Database::new() -> Self
+pub fn Database::register(Self, String, Table) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EmitKind {
+  Direct
+  Emit(Array[Int32])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Expression {
+  Literal(Literal)
+  Selection(FieldReference)
+  ScalarFunction(ScalarFunction)
+  IfThen(IfThen)
+  Cast(Cast)
+  SingularOrList(SingularOrList)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FailureBehavior {
+  Unspecified
+  ReturnNull
+  ThrowException
+}
+pub fn FailureBehavior::from_proto_int(Int32) -> Self
+pub fn FailureBehavior::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FetchMode {
+  Unspecified
+  RowsOnly
+  WithTies
+}
+pub fn FetchMode::from_proto_int(Int32) -> Self
+pub fn FetchMode::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FetchRel {
+  common : RelCommon
+  input : Rel
+  offset_expr : Expression?
+  count_expr : Expression?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FieldReference {
+  segment : ReferenceSegment
+  root : ReferenceRoot
+}
+pub fn FieldReference::root_field(Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FileItem {
+  uri_file : String
+  partition_index : UInt64
+  start : UInt64
+  length : UInt64
+  format : LocalFileFormat
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FilterRel {
+  common : RelCommon
+  input : Rel
+  condition : Expression
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FunctionArgument {
+  Value(Expression)
+  TypeArg(Type)
+  EnumArg(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FunctionOption {
+  name : String
+  preference : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Grouping {
+  expression_references : Array[UInt32]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IfClause {
+  if_expr : Expression
+  then_expr : Expression
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IfThen {
+  ifs : Array[IfClause]
+  else_expr : Expression
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct JoinRel {
+  common : RelCommon
+  left : Rel
+  right : Rel
+  expression : Expression?
+  post_join_filter : Expression?
+  join_type : JoinType
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum JoinType {
+  Unspecified
+  Inner
+  Outer
+  Left
+  Right
+  LeftSemi
+  LeftAnti
+  LeftSingle
+  RightSemi
+  RightAnti
+  RightSingle
+}
+pub fn JoinType::from_proto_int(Int32) -> Self
+pub fn JoinType::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Literal {
+  value : LiteralValue
+  nullable : Bool
+}
+pub fn Literal::inferred_type(Self) -> Type
+pub fn Literal::new(LiteralValue, nullable? : Bool) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LiteralValue {
+  Bool(Bool)
+  I8(Int32)
+  I16(Int32)
+  I32(Int32)
+  I64(Int64)
+  Fp32(Float)
+  Fp64(Double)
+  Str(String)
+  Binary(Bytes)
+  Date(Int32)
+  Timestamp(Int32, Int64)
+  TimestampTz(Int32, Int64)
+  Null(Type)
+  Struct(Array[Literal])
+  List(Array[Literal])
+  EmptyList(Type)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LocalFileFormat {
+  Parquet
+  Arrow
+  Orc
+  Text(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Measure {
+  measure : AggregateFunction
+  filter : Expression?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NamedStruct {
+  names : Array[String]
+  types : Array[Type]
+  nullability : Nullability
+}
+pub fn NamedStruct::expected_name_count(Self) -> Int32
+pub fn NamedStruct::new(Array[String], Array[Type], nullability? : Nullability) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Nullability {
+  Unspecified
+  Nullable
+  Required
+}
+pub fn Nullability::from_proto_int(Int32) -> Self
+pub fn Nullability::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OptimizeConfig {
+  constant_folding : Bool
+  filter_simplification : Bool
+  predicate_pushdown : Bool
+  top_n_fusion : Bool
+  project_cleanup : Bool
+  max_rounds : Int32
+}
+pub fn OptimizeConfig::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OptimizeResult {
+  plan : Plan
+  stats : OptimizeStats
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OptimizeStats {
+  mut constants_folded : Int32
+  mut filters_eliminated : Int32
+  mut filters_merged : Int32
+  mut predicates_pushed : Int32
+  mut cross_to_join : Int32
+  mut top_n_fused : Int32
+  mut projects_eliminated : Int32
+  mut rounds : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Plan {
+  version : Version
+  extension_urns : Array[SimpleExtensionURN]
+  extensions : Array[SimpleExtensionDecl]
+  relations : Array[PlanRel]
+  expected_type_urls : Array[String]
+}
+pub fn Plan::function_name(Self, UInt32) -> String?
+pub fn Plan::new(Array[PlanRel], extension_urns? : Array[SimpleExtensionURN], extensions? : Array[SimpleExtensionDecl], version? : Version, expected_type_urls? : Array[String]) -> Self
+
+pub struct PlanBuilder {
+  version : Version
+  urns : Array[SimpleExtensionURN]
+  urn_map : Map[String, UInt32]
+  extensions : Array[SimpleExtensionDecl]
+  func_map : Map[String, UInt32]
+  mut next_urn : UInt32
+  mut next_anchor : UInt32
+}
+pub fn PlanBuilder::add(Self, Expression, Expression, output_type? : Type) -> Expression
+pub fn PlanBuilder::agg_measure(Self, String, Array[Expression], Type, filter? : Expression?, invocation? : AggregationInvocation) -> Measure
+pub fn PlanBuilder::and_(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::avg(Self, Expression, filter? : Expression?) -> Measure
+pub fn PlanBuilder::build(Self, Rel, Array[String]) -> Plan
+pub fn PlanBuilder::build_multi(Self, Array[PlanRel]) -> Plan
+pub fn PlanBuilder::call(Self, String, String, Array[Expression], Type) -> Expression
+pub fn PlanBuilder::count(Self, Expression, filter? : Expression?, invocation? : AggregationInvocation) -> Measure
+pub fn PlanBuilder::count_star(Self, filter? : Expression?) -> Measure
+pub fn PlanBuilder::div(Self, Expression, Expression, output_type? : Type) -> Expression
+pub fn PlanBuilder::eq(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::gt(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::gte(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::is_null(Self, Expression) -> Expression
+pub fn PlanBuilder::lt(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::lte(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::max_(Self, Expression, Type, filter? : Expression?) -> Measure
+pub fn PlanBuilder::min_(Self, Expression, Type, filter? : Expression?) -> Measure
+pub fn PlanBuilder::mul(Self, Expression, Expression, output_type? : Type) -> Expression
+pub fn PlanBuilder::neq(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::new(producer? : String) -> Self
+pub fn PlanBuilder::not_(Self, Expression) -> Expression
+pub fn PlanBuilder::or_(Self, Expression, Expression) -> Expression
+pub fn PlanBuilder::register_function(Self, String, String) -> UInt32
+pub fn PlanBuilder::register_urn(Self, String) -> UInt32
+pub fn PlanBuilder::sub(Self, Expression, Expression, output_type? : Type) -> Expression
+pub fn PlanBuilder::sum(Self, Expression, output_type? : Type, filter? : Expression?) -> Measure
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PlanRel {
+  Rel(Rel)
+  Root(RelRoot)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ProjectRel {
+  common : RelCommon
+  input : Rel
+  expressions : Array[Expression]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReadRel {
+  common : RelCommon
+  base_schema : NamedStruct
+  filter : Expression?
+  read_type : ReadType
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ReadType {
+  NamedTable(Array[String])
+  VirtualTable(Array[Array[Expression]])
+  LocalFiles(Array[FileItem])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ReferenceRoot {
+  RootReference
+  OuterReference(UInt32)
+  ExprRoot(Expression)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ReferenceSegment {
+  StructField(Int32, ReferenceSegment?)
+  ListElement(Int32, ReferenceSegment?)
+  MapKey(Literal, ReferenceSegment?)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Rel {
+  Read(ReadRel)
+  Filter(FilterRel)
+  Project(ProjectRel)
+  Join(JoinRel)
+  Cross(CrossRel)
+  Fetch(FetchRel)
+  Aggregate(AggregateRel)
+  Sort(SortRel)
+  Set(SetRel)
+  TopN(TopNRel)
+}
+pub fn Rel::common(Self) -> RelCommon
+pub fn Rel::with_common(Self, RelCommon) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RelCommon {
+  emit_kind : EmitKind
+  hint : RelHint?
+}
+pub fn RelCommon::direct() -> Self
+pub fn RelCommon::emit(Array[Int32]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RelHint {
+  alias_name : String
+  output_names : Array[String]
+  row_count : Double?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RelRoot {
+  input : Rel
+  names : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ScalarFunction {
+  function_reference : UInt32
+  arguments : Array[FunctionArgument]
+  options : Array[FunctionOption]
+  output_type : Type
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SetOp {
+  Unspecified
+  MinusPrimary
+  MinusMultiset
+  IntersectionPrimary
+  IntersectionMultiset
+  UnionDistinct
+  UnionAll
+  MinusPrimaryAll
+  IntersectionMultisetAll
+}
+pub fn SetOp::from_proto_int(Int32) -> Self
+pub fn SetOp::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SetRel {
+  common : RelCommon
+  inputs : Array[Rel]
+  op : SetOp
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SimpleExtensionDecl {
+  ExtensionType(UInt32, UInt32, String)
+  ExtensionTypeVariation(UInt32, UInt32, String)
+  ExtensionFunction(UInt32, UInt32, String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SimpleExtensionURN {
+  extension_urn_anchor : UInt32
+  urn : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SingularOrList {
+  value : Expression
+  options : Array[Expression]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SortDirection {
+  Unspecified
+  AscNullsFirst
+  AscNullsLast
+  DescNullsFirst
+  DescNullsLast
+  Clustered
+}
+pub fn SortDirection::from_proto_int(Int32) -> Self
+pub fn SortDirection::to_proto_int(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SortField {
+  expr : Expression
+  direction : SortDirection
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SortRel {
+  common : RelCommon
+  input : Rel
+  sorts : Array[SortField]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Table {
+  names : Array[String]
+  rows : Array[Array[Value]]
+}
+pub fn Table::new(Array[String], Array[Array[Value]]) -> Self
+pub fn Table::pretty_print(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TopNRel {
+  common : RelCommon
+  input : Rel
+  sorts : Array[SortField]
+  offset : Expression?
+  count : Expression?
+  mode : FetchMode
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Type {
+  Bool(Nullability)
+  I8(Nullability)
+  I16(Nullability)
+  I32(Nullability)
+  I64(Nullability)
+  Fp32(Nullability)
+  Fp64(Nullability)
+  Str(Nullability)
+  Binary(Nullability)
+  Date(Nullability)
+  Decimal(Int32, Int32, Nullability)
+  Timestamp(Int32, Nullability)
+  TimestampTz(Int32, Nullability)
+  Struct(Array[Type], Nullability)
+  List(Type, Nullability)
+  Map(Type, Type, Nullability)
+  UserDefined(UInt32, Nullability)
+}
+pub fn Type::dfs_name_count(Self) -> Int32
+pub fn Type::is_bool(Self) -> Bool
+pub fn Type::is_numeric(Self) -> Bool
+pub fn Type::nullability(Self) -> Nullability
+pub fn Type::same_base_kind(Self, Self) -> Bool
+pub fn Type::short_name(Self) -> String
+pub fn Type::with_nullability(Self, Nullability) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ValidationDiagnostic {
+  path : String
+  code : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ValidationResult {
+  diagnostics : Array[ValidationDiagnostic]
+  root_schemas : Array[Array[Type]]
+}
+pub fn ValidationResult::is_ok(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  VNull
+  VBool(Bool)
+  VInt(Int64)
+  VFloat(Double)
+  VStr(String)
+  VBytes(Bytes)
+}
+pub fn Value::display(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Version {
+  major_number : UInt32
+  minor_number : UInt32
+  patch_number : UInt32
+  git_hash : String
+  producer : String
+}
+pub fn Version::default(producer? : String) -> Self
+
+// Type aliases
+
+// Traits

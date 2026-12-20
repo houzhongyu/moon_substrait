@@ -1,0 +1,5 @@
+import {
+  "houzhongyu/substrait" @sub,
+}
+
+pkgtype(kind: "executable")

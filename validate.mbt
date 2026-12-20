@@ -272,6 +272,7 @@ fn apply_emit(
             "E_EMIT_OUT_OF_RANGE",
             "emit output_mapping index \{idx} out of bounds (input cols=\{cols.length()})",
           )
+          out.push(I64(Nullable))
         } else {
           out.push(cols[idx])
         }
