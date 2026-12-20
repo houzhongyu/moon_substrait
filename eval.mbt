@@ -658,6 +658,81 @@ fn EvalCtx::window_bounds(
 }
 
 ///|
+/// Count matches per secondary input. Folding a distinct intersection
+/// pairwise would lose both "any input" matches and duplicate counts.
+fn EvalCtx::eval_set_rows(
+  self : EvalCtx,
+  st : SetRel,
+  first : Array[Array[Value]],
+) -> Array[Array[Value]] raise EvalError {
+  let out : Array[Array[Value]] = []
+  let seen : Map[String, Bool] = Map([])
+  if st.op == UnionAll || st.op == UnionDistinct {
+    for i = 0; i < st.inputs.length(); i = i + 1 {
+      let rows = if i == 0 { first } else { self.eval_rel(st.inputs[i]).0 }
+      for row in rows {
+        if st.op == UnionAll {
+          out.push(row)
+        } else {
+          let key = row_key(row)
+          if !seen.contains(key) {
+            seen[key] = true
+            out.push(row)
+          }
+        }
+      }
+    }
+    return out
+  }
+  if st.op == Unspecified {
+    raise UnsupportedOperator("SetOp::Unspecified")
+  }
+  // Per key: number of inputs containing it, sum and smallest positive count.
+  let stats : Map[String, (Int32, Int64, Int32)] = Map([])
+  for i = 1; i < st.inputs.length(); i = i + 1 {
+    let (rhs, _) = self.eval_rel(st.inputs[i])
+    let freq : Map[String, Int32] = Map([])
+    for row in rhs {
+      let key = row_key(row)
+      freq[key] = freq.get_or_default(key, 0) + 1
+    }
+    for key, n in freq {
+      let (hits, total, smallest) = stats.get_or_default(key, (0, 0L, n))
+      stats[key] = (
+        hits + 1,
+        total + n.to_int64(),
+        if n < smallest {
+          n
+        } else {
+          smallest
+        },
+      )
+    }
+  }
+  let copies : Map[String, Int32] = Map([])
+  for row in first {
+    let key = row_key(row)
+    let (hits, total, smallest) = stats.get_or_default(key, (0, 0L, 0))
+    let all_match = hits == st.inputs.length() - 1
+    let ordinal = copies.get_or_default(key, 0) + 1
+    copies[key] = ordinal
+    let keep = match st.op {
+      IntersectionPrimary => ordinal == 1 && hits > 0
+      IntersectionMultiset => ordinal == 1 && all_match
+      IntersectionMultisetAll => all_match && ordinal <= smallest
+      MinusPrimary => ordinal == 1 && hits == 0
+      MinusPrimaryAll => ordinal.to_int64() > total
+      MinusMultiset => !all_match
+      _ => raise UnsupportedOperator("unsupported set operation")
+    }
+    if keep {
+      out.push(row)
+    }
+  }
+  out
+}
+
+///|
 fn EvalCtx::eval_rel(
   self : EvalCtx,
   rel : Rel,
@@ -964,70 +1039,7 @@ fn EvalCtx::eval_rel(
         raise UnsupportedOperator("SetRel with < 2 inputs")
       }
       let (first, arity) = self.eval_rel(st.inputs[0])
-      let mut acc = first
-      for i = 1; i < st.inputs.length(); i = i + 1 {
-        let (rhs, _) = self.eval_rel(st.inputs[i])
-        match st.op {
-          UnionAll =>
-            for r in rhs {
-              acc.push(r)
-            }
-          UnionDistinct => {
-            let seen : Map[String, Bool] = Map([])
-            let next : Array[Array[Value]] = []
-            for r in acc {
-              let k = row_key(r)
-              if !seen.contains(k) {
-                seen[k] = true
-                next.push(r)
-              }
-            }
-            for r in rhs {
-              let k = row_key(r)
-              if !seen.contains(k) {
-                seen[k] = true
-                next.push(r)
-              }
-            }
-            acc = next
-          }
-          IntersectionPrimary
-          | IntersectionMultiset
-          | IntersectionMultisetAll => {
-            let rset : Map[String, Bool] = Map([])
-            for r in rhs {
-              rset[row_key(r)] = true
-            }
-            let seen : Map[String, Bool] = Map([])
-            let next : Array[Array[Value]] = []
-            for r in acc {
-              let k = row_key(r)
-              if rset.contains(k) && !seen.contains(k) {
-                seen[k] = true
-                next.push(r)
-              }
-            }
-            acc = next
-          }
-          MinusPrimary | MinusPrimaryAll | MinusMultiset => {
-            let rset : Map[String, Bool] = Map([])
-            for r in rhs {
-              rset[row_key(r)] = true
-            }
-            let seen : Map[String, Bool] = Map([])
-            let next : Array[Array[Value]] = []
-            for r in acc {
-              let k = row_key(r)
-              if !rset.contains(k) && !seen.contains(k) {
-                seen[k] = true
-                next.push(r)
-              }
-            }
-            acc = next
-          }
-          Unspecified => raise UnsupportedOperator("SetOp::Unspecified")
-        }
-      }
+      let acc = self.eval_set_rows(st, first)
       let out_arity = match st.common.emit_kind {
         Direct => arity
         Emit(m) => m.length()
